@@ -62,7 +62,7 @@ namespace Abend
         static readonly Dictionary<string, int[]> NamedRanges = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase)
         {
             {"bass clarinet",new[]{38,77}},{"contrabassoon",new[]{22,58}},{"contra bassoon",new[]{22,58}},{"bass trombone",new[]{28,67}},
-            {"pipe organ",new[]{36,97}},{"pipe organ pedal",new[]{24,67}},{"accordion",new[]{43,84}}
+            {"pipe organ",new[]{36,97}},{"pipe organ pedal",new[]{12,67}},{"accordion",new[]{43,84}}
         };
 
         public static int ParseInstrument(string s, out bool ok)

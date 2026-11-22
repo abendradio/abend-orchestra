@@ -239,6 +239,10 @@ namespace Abend { public static class Tests { public static int Main() {
   var pedal = score("", "track Ped | instrument: pipe organ pedal\n\\mf a1/1 |\n");
   ok(pedal.Ok && Library.ExtrasPreset(pedal.Song.Tracks[0]) == -1 && pedal.Song.Tracks[0].Program == 19 && !pedal.Warnings.Any(x => x.Contains("range")),
      "extras: pipe organ pedal plays the default church organ, low notes in range " + string.Join(" / ", pedal.Warnings));
+  Func<string, string> pedalRange = low => string.Join(" / ", score("", "track Ped | instrument: pipe organ pedal\n\\mf " + low + "/1 |\n").Warnings.Where(x => x.Contains("range")));
+  ok(pedalRange("c0") == "" && pedalRange("b0") == "" && pedalRange("g4") == "" && pedalRange("b-1").Contains("comfortable range c0-g4, first b-1") && pedalRange("aes4").Contains("first aes4")
+     && score("", "track Org | instrument: pipe organ\n\\mf b1/1 |\n").Warnings.Any(x => x.Contains("range c2-")),
+     "range: pipe organ pedal goes down to c0 (felt on a subwoofer); below c0 and above g4 still warn; the manuals keep theirs: " + pedalRange("b-1"));
   ok(Library.PlaysExtras(pipe) && Library.PlaysExtras(acc2) && !Library.PlaysExtras(plainOrgan) && Library.ExtrasPreset(pipe.Tracks[0]) == 0 && Library.ExtrasPreset(acc2.Tracks[0]) == 2
      && AudioRender.FileKey(xk, null, null, null, false, false, false) == AudioRender.RenderKey(xk) && AudioRender.FileKey(xk, null, null, null, false, false, true) != AudioRender.RenderKey(xk),
      "extras: pipe organ and accordion parts (not plain organ) use the extras, and only they change the render key");

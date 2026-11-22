@@ -231,9 +231,11 @@ timpani, harp, violin, viola, cello, contrabass, strings, pizzicato strings,
 tremolo strings, choir, celesta, glockenspiel, xylophone, tubular bells
 (or chimes).
 Pipe organ: pipe organ (c2-cis7) for the manuals, a real church organ
-recording; pipe organ pedal (c1-g4) for the pedal line, the deep General
+recording; pipe organ pedal (c0-g4) for the pedal line, the deep General
 MIDI church organ (chosen by ear over a recorded pedal; low notes are
-welcome); plain "organ" is a simpler sound.
+welcome); plain "organ" is a simpler sound. Pedal notes below c1 (33 Hz)
+are felt on a subwoofer and heard through their overtones on small
+speakers, so keep them for big moments.
 Accordion: a real Hohner button accordion (g2-c6).
 Others: piano, electric piano, harpsichord, organ, guitar,
 electric guitar, bass guitar, synth bass, saxophone (alto sax, tenor sax),
@@ -254,7 +256,7 @@ see 6b.
 Bass: give the piece a real bass line, moving or held, whichever suits it.
 Important bass lines can be doubled an octave lower (cellos + contrabass,
 or bassoon + contrabass); the contrabass goes down to e1 (41 Hz). Tuba,
-organ pedal notes (church organ, c1-c2) and timpani on the root and fifth
+organ pedal notes (pipe organ pedal, c0-c2) and timpani on the root and fifth
 also fill the bottom. Keep the low register clean: below about c3 use one
 bass line in octaves or open fifths, not several instruments in close
 position (thirds or seconds down there sound muddy).
