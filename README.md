@@ -74,7 +74,7 @@ Abend Radio renders with `--lufs -14 --bass 5 --library sonatina --expression`.
    .\abendc.exe render examples --out out --library sonatina --expression   # the orchestra (after step 4)
    ```
 
-`AbendOrchestra.exe` is the editor window: File > Open example. Windows may warn that the program is from an unknown publisher (it isn't code-signed): choose "More info", then "Run anyway".
+`AbendOrchestra.exe` is the editor window: File > Open example. Its Export audio can play the piece with the default sounds, Sonatina or Orchestra B (a score with a `library:` line starts on that orchestra). Windows may warn that the program is from an unknown publisher (it isn't code-signed): choose "More info", then "Run anyway".
 
 **Mac and Linux**
 

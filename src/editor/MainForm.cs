@@ -43,6 +43,7 @@ namespace Abend
     public class MainForm : Form
     {
         Song song = DefaultSong();
+        string scoreLibrary;   // the open score's library: header (sonatina or vsco2), offered first in Export audio; null otherwise
         string path;
         bool dirty;
         Stack<Song> undo = new Stack<Song>(), redo = new Stack<Song>();
@@ -411,7 +412,7 @@ namespace Abend
             if (r == DialogResult.Yes) return Save(false);
             return true;
         }
-        void NewSong() { if (!ConfirmDiscard()) return; path = null; undo.Clear(); redo.Clear(); roll.TrackIndex = 0; roll.CursorTick = 0; LoadSong(DefaultSong()); dirty = false; UpdateTitle(); }
+        void NewSong() { if (!ConfirmDiscard()) return; path = null; scoreLibrary = null; undo.Clear(); redo.Clear(); roll.TrackIndex = 0; roll.CursorTick = 0; LoadSong(DefaultSong()); dirty = false; UpdateTitle(); }
         void OpenDialog()
         {
             if (!ConfirmDiscard()) return;
@@ -432,7 +433,7 @@ namespace Abend
             {
                 if (d.ShowDialog(this) != DialogResult.OK || d.Result == null) return;
                 path = null; undo.Clear(); redo.Clear(); roll.TrackIndex = 0; roll.CursorTick = 0;
-                LoadSong(d.Result); dirty = true; UpdateTitle();
+                LoadSong(d.Result); scoreLibrary = null; dirty = true; UpdateTitle();
                 status.Text = "Built " + d.Result.Title + " from the score script: " + d.Result.Tracks.Count + " tracks. Press Space to listen; save it as a project to keep it.";
             }
         }
@@ -447,7 +448,7 @@ namespace Abend
                 if (r.Ok)
                 {
                     path = null; undo.Clear(); redo.Clear(); roll.TrackIndex = 0; roll.CursorTick = 0;
-                    LoadSong(r.Song); dirty = false; UpdateTitle();
+                    LoadSong(r.Song); scoreLibrary = r.Library; dirty = false; UpdateTitle();
                     status.Text = "Built " + Path.GetFileName(p) + ": " + r.Summary() + (r.Warnings.Count > 0 ? " · " + r.Warnings.Count + " warning(s): " + r.Warnings[0] : "");
                 }
                 else if (IsHandleCreated) BeginInvoke((Action)(() => NewFromScript(txt)));
@@ -460,7 +461,7 @@ namespace Abend
                 var s = midi ? MidiFile.Read(p) : Song.Load(p);
                 path = midi ? null : p;
                 undo.Clear(); redo.Clear(); roll.TrackIndex = 0; roll.CursorTick = 0;
-                LoadSong(s); dirty = false; UpdateTitle();
+                LoadSong(s); scoreLibrary = null; dirty = false; UpdateTitle();
                 status.Text = "Opened " + Path.GetFileName(p) + ": " + s.Tracks.Count + " tracks, " + s.Tracks.Sum(t => t.Notes.Count) + " notes.";
             }
             catch (Exception ex) { MessageBox.Show(this, "Could not open " + Path.GetFileName(p) + ".\n\n" + ex.Message, "Open"); }
@@ -538,13 +539,13 @@ namespace Abend
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 target = d.FileName;
             }
-            double bass; bool orchestra;
-            if (!AskBass(out bass, out orchestra)) return;
+            double bass; string library;
+            if (!AskBass(out bass, out library)) return;
             o.BassDb = bass;
-            if (orchestra) { o.Library = "sonatina"; o.Expression = true; }
+            if (library != null) { o.Library = library; o.Expression = true; }
             player.Stop();
             var snapshot = song.Clone();
-            status.Text = "Rendering " + Path.GetFileName(target) + " with " + (orchestra ? "the Sonatina orchestra" : Path.GetFileName(sf)) + "…";
+            status.Text = "Rendering " + Path.GetFileName(target) + " with " + (library == OrchestraB.Name ? OrchestraB.PublicName : library != null ? "the Sonatina orchestra" : Path.GetFileName(sf)) + "…";
             UseWaitCursor = true;
             var th = new System.Threading.Thread(() =>
             {
@@ -561,29 +562,37 @@ namespace Abend
         }
 
         // bass lift and sound set for audio export (both remembered between exports); false = cancelled
-        bool AskBass(out double db, out bool orchestra)
+        // library: null (the default sounds), "sonatina" or OrchestraB.Name; a score opened with a library: header line
+        // starts on that orchestra, otherwise the last choice (Settings "orchestra": 0, 1 = Sonatina, vsco2)
+        bool AskBass(out double db, out string library)
         {
-            db = 0; orchestra = false;
+            db = 0; library = null;
             double last;
             if (!double.TryParse(Settings.Get("bass") ?? "0", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out last)) last = 0;
-            bool have = Library.Find("sonatina", null) != null;
-            var f = new Form { Text = "Export audio", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(380, 160) };
-            f.Controls.Add(new Label { Text = "Bass lift for subwoofers (dB below about 100 Hz).\r\n0 leaves the sound as it is; 3 to 6 is a clear lift.", Location = new Point(12, 10), Size = new Size(360, 34) });
+            bool haveS = Library.Find("sonatina", null) != null, haveB = Library.Find(OrchestraB.Name, null) != null;
+            string saved = Settings.Get("orchestra"), want = scoreLibrary ?? (saved == "1" ? "sonatina" : saved == OrchestraB.Name ? OrchestraB.Name : null);
+            var f = new Form { Text = "Export audio", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(400, 216) };
+            f.Controls.Add(new Label { Text = "Bass lift for subwoofers (dB below about 100 Hz).\r\n0 leaves the sound as it is; 3 to 6 is a clear lift.", Location = new Point(12, 10), Size = new Size(380, 34) });
             var n = new NumericUpDown { Minimum = 0, Maximum = 12, DecimalPlaces = 1, Increment = 0.5m, Value = (decimal)Math.Max(0, Math.Min(12, last)), Location = new Point(12, 50), Width = 70 };
             f.Controls.Add(n);
-            var orch = new CheckBox { Text = have ? "Play it with the Sonatina orchestra, with natural playing" : "Sonatina orchestra: not installed (run setup-sounds.ps1)", Enabled = have,
-                Checked = have && Settings.Get("orchestra") == "1", Location = new Point(12, 84), AutoSize = true };
-            f.Controls.Add(orch);
-            var okB = new Button { Text = "Export", DialogResult = DialogResult.OK, Location = new Point(204, 122), Width = 80 };
-            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(290, 122), Width = 80 };
+            string setup = Path.DirectorySeparatorChar == '\\' ? "setup-sounds.ps1" : "setup-sounds.sh";
+            var plain = new RadioButton { Text = "The default sounds", Location = new Point(12, 84), AutoSize = true };
+            var son = new RadioButton { Text = haveS ? "The Sonatina orchestra, with natural playing" : "Sonatina orchestra: not installed (run " + setup + ")", Enabled = haveS, Location = new Point(12, 108), AutoSize = true };
+            var orb = new RadioButton { Text = haveB ? OrchestraB.PublicName + ": the smaller, closer orchestra, with natural playing" : OrchestraB.PublicName + ": not set up (run " + setup + (setup.EndsWith(".ps1") ? " -OrchestraB)" : " --orchestra-b)"),
+                Enabled = haveB, Location = new Point(12, 132), AutoSize = true };
+            (want == OrchestraB.Name && haveB ? orb : want == "sonatina" && haveS ? son : plain).Checked = true;
+            f.Controls.Add(plain); f.Controls.Add(son); f.Controls.Add(orb);
+            if (scoreLibrary != null) f.Controls.Add(new Label { Text = "(the score asks for " + (scoreLibrary == OrchestraB.Name ? OrchestraB.PublicName : "Sonatina") + ")", Location = new Point(12, 156), AutoSize = true, ForeColor = SystemColors.GrayText });
+            var okB = new Button { Text = "Export", DialogResult = DialogResult.OK, Location = new Point(224, 180), Width = 80 };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(310, 180), Width = 80 };
             f.Controls.Add(okB); f.Controls.Add(cancel); f.AcceptButton = okB; f.CancelButton = cancel;
             using (f)
             {
                 if (f.ShowDialog(this) != DialogResult.OK) return false;
-                db = (double)n.Value; orchestra = orch.Checked;
+                db = (double)n.Value; library = orb.Checked ? OrchestraB.Name : son.Checked ? "sonatina" : null;
             }
             Settings.Set("bass", db.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            if (have) Settings.Set("orchestra", orchestra ? "1" : "0");
+            if (haveS || haveB) Settings.Set("orchestra", library == OrchestraB.Name ? OrchestraB.Name : library != null ? "1" : "0");
             return true;
         }
 
