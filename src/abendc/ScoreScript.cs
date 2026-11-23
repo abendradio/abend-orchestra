@@ -19,6 +19,7 @@ namespace Abend
         public string Album;          // from the album: header (movements sharing it get one loudness gain in audio renders)
         public double? Gap;           // from the gap: header (seconds of silence after the track in audio renders; null = the --gap setting)
         public string Percussion;     // from the percussion: header (sonatina or generaluser; null = the --percussion setting)
+        public string Library;        // from the library: header (sonatina or vsco2 = Orchestra B; null = the --library setting)
         public bool Ok { get { return Errors.Count == 0; } }
         public string Summary()
         {
@@ -168,6 +169,14 @@ namespace Abend
                             case "percussion":
                                 res.Percussion = val.ToLowerInvariant();
                                 if (res.Percussion != "sonatina" && res.Percussion != "generaluser") throw new Exception("percussion is sonatina (orchestral drums and timpani, the default) or generaluser (the default soundfont's kit)");
+                                break;
+                            case "library":
+                                {
+                                    string lib = val.ToLowerInvariant().Replace(" ", "");
+                                    if (lib == "orchestrab") lib = OrchestraB.Name;
+                                    if (!Library.Known.Contains(lib)) throw new Exception("library is sonatina (the main orchestra) or vsco2 (Orchestra B, the smaller, closer one)");
+                                    res.Library = lib;
+                                }
                                 break;
                             case "key":
                                 keyName = val;

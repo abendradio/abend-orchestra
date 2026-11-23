@@ -576,6 +576,66 @@ namespace Abend { public static class Tests { public static int Main() {
     finally { Directory.Delete(nDir, true); }
   }
 
+  // Orchestra B (library vsco2): the header, the render key, the soundfont builder, tremolo only where it exists, the other parts' level
+  {
+    var hb = score("library: vsco2\n", "track V | instrument: violins\n\\mf c5/1 |\n"); var hb2 = score("library: Orchestra B\n", "track V | instrument: violins\n\\mf c5/1 |\n");
+    var hs = score("library: sonatina\n", "track V | instrument: violins\n\\mf c5/1 |\n"); var hn = score("", "track V | instrument: violins\n\\mf c5/1 |\n"); var hx = score("library: vpo\n", "track V | instrument: violins\n\\mf c5/1 |\n");
+    ok(hb.Ok && hb.Library == "vsco2" && hb2.Library == "vsco2" && hs.Library == "sonatina" && hn.Library == null && !hx.Ok && !hb.Warnings.Any(w => w.Contains("unknown header"))
+       && hb.Song.Tracks[0].Notes.Count == hn.Song.Tracks[0].Notes.Count, "orchestra b: library: vsco2 / Orchestra B / sonatina headers are read; an unknown library is an error: " + string.Join(" / ", hx.Errors));
+    var kS = new RenderOptions { Lufs = -14, BassDb = 5, Library = "sonatina", Expression = true }; var kB = kS.Copy(); kB.Library = "vsco2";
+    ok(AudioRender.RenderKey(kS) != AudioRender.RenderKey(kB) && AudioRender.RenderKey(kS) == AudioRender.RenderKey(new RenderOptions { Lufs = -14, BassDb = 5, Library = "sonatina", Expression = true }),
+       "orchestra b: its render key differs from Sonatina's; Sonatina's is unchanged by it");
+
+    string ob = Path.Combine(Path.GetTempPath(), "abend-orchb-" + Guid.NewGuid().ToString("N").Substring(0, 6)); Directory.CreateDirectory(Path.Combine(ob, "w"));
+    try
+    {
+      // a made-up VSCO-style instrument: two stereo 24-bit recordings (C4 soft, C4 loud), lifted soft layer, one extra round-robin take
+      Action<string, double> wav24 = (f, amp) =>
+      {
+        int wn = 44100; var wb = new System.Collections.Generic.List<byte>(); Action<int> i32 = v => wb.AddRange(BitConverter.GetBytes(v)); Action<short> i16 = v => wb.AddRange(BitConverter.GetBytes(v));
+        wb.AddRange(System.Text.Encoding.ASCII.GetBytes("RIFF")); i32(36 + wn * 6); wb.AddRange(System.Text.Encoding.ASCII.GetBytes("WAVEfmt ")); i32(16); i16(1); i16(2); i32(44100); i32(44100 * 6); i16(6); i16(24);
+        wb.AddRange(System.Text.Encoding.ASCII.GetBytes("data")); i32(wn * 6);
+        for (int k = 0; k < wn; k++) { int v = (int)(amp * 8388607 * Math.Sin(2 * Math.PI * 261.63 * k / 44100)); for (int c = 0; c < 2; c++) { wb.Add((byte)v); wb.Add((byte)(v >> 8)); wb.Add((byte)(v >> 16)); } }
+        File.WriteAllBytes(f, wb.ToArray());
+      };
+      wav24(Path.Combine(ob, "w", "c4p.wav"), 0.05); wav24(Path.Combine(ob, "w", "c4f.wav"), 0.5); wav24(Path.Combine(ob, "w", "c4rr.wav"), 0.5);
+      File.WriteAllText(Path.Combine(ob, "Test.sfz"), "<control>\ndefault_path=w\\\n<global>\nampeg_release=0.7\n<group>\n<region> sample=c4p.wav lokey=55 hikey=67 pitch_keycenter=60 lovel=0 hivel=63 volume=20\n" +
+        "<region> sample=c4f.wav lokey=55 hikey=67 pitch_keycenter=60 lovel=64 hivel=127 seq_length=2 seq_position=1\n<region> sample=c4rr.wav lokey=55 hikey=67 pitch_keycenter=60 lovel=64 hivel=127 seq_length=2 seq_position=2\n");
+      var map = new[] { new object[] { 2, "Test.sfz", 0, 0.0 } };
+      string sfA = Path.Combine(ob, "a.sf2"), sfB = Path.Combine(ob, "b.sf2"), log = "";
+      int nA = OrchestraB.Build(ob, null, sfA, x => log += x + " / ", null, map);
+      var iA = Sf2Info.Load(sfA);
+      ok(nA == 1 && iA.Has(0, 2) && iA.Covers(0, 2, 55, 30) && iA.Covers(0, 2, 67, 100) && !iA.Covers(0, 2, 54, 100) && !iA.Covers(0, 2, 68, 100) && log.Contains("1 extra takes left out"),
+         "orchestra b: an SFZ instrument becomes a preset: its key and velocity ranges, the second round-robin take left out: " + log);
+      // built on top of a base (here the first file): the base's own recordings fill the keys outside the new range, 6 dB lower
+      var map2 = new[] { new object[] { 2, "Test.sfz", 12, 0.0 } };
+      log = ""; OrchestraB.Build(ob, sfA, sfB, x => log += x + " / ", null, map2);
+      var iB = Sf2Info.Load(sfB);
+      ok(iB.Covers(0, 2, 67, 100) && iB.Covers(0, 2, 79, 100) && !iB.Covers(0, 2, 54, 100) && log.Contains("lowered 6 dB") && log.Contains("keys 67-79"),
+         "orchestra b: on a base, keys outside VSCO's range keep the base's recordings (shifted instrument 67-79, base fills 55-66): " + log);
+      string sfC = Path.Combine(ob, "c.sf2");
+      OrchestraB.Build(ob, null, sfC, x => { }, null, new[] { new object[] { OrchestraB.TremVln, "Test.sfz", 0, 0.0 } });
+      var trc = score("", "track Tr | instrument: tremolo strings\n\\mf g3/2 c4/2 |\n").Song;
+      var uB2 = new System.Collections.Generic.List<string>(); var kB2 = new System.Collections.Generic.List<string>();
+      var t2 = Library.Apply(trc, uB2, kB2, false, Sf2Info.Load(sfC));
+      ok(t2.Tracks[0].Bank == Library.Bank && t2.Tracks[0].Program == OrchestraB.TremVln && uB2.Any(x => x.Contains("violins tremolo")),
+         "orchestra b: with its tremolo presets, tremolo strings play the tremolo sections: " + string.Join("; ", uB2));
+    }
+    finally { try { Directory.Delete(ob, true); } catch { } }
+
+    // other parts: 6 dB lower (CC7) in an Orchestra B render; library parts untouched
+    var lo = score("", "track A | instrument: piano\n\\mf c4/1 |\ntrack B | instrument: violins\n\\mf c5/1 |\n").Song;
+    lo.Tracks[1].Bank = Library.Bank; int va = lo.Tracks[0].Volume, vb = lo.Tracks[1].Volume;
+    OrchestraB.LowerOtherParts(lo);
+    ok(Math.Abs(lo.Tracks[0].Volume - va * Math.Pow(10, -6.0 / 40)) < 1 && lo.Tracks[1].Volume == vb, "orchestra b: default-soundfont parts 6 dB lower (CC7 " + va + " -> " + lo.Tracks[0].Volume + "), library parts unchanged");
+
+    // tremolo strings: Orchestra B's tremolo sections only when the soundfont has them; Sonatina keeps the default sound as before
+    var tr = score("", "track Tr | instrument: tremolo strings\n\\mf g3/1 c5/1 |\n").Song;
+    var uB1 = new System.Collections.Generic.List<string>(); var kB1 = new System.Collections.Generic.List<string>();
+    var t1 = Library.Apply(tr, uB1, kB1, false, null);
+    ok(t1.Tracks[0].Bank == 0 && kB1.Any(x => x.Contains("not in the library")), "orchestra b: without Orchestra B's soundfont, tremolo strings keep the default sound: " + string.Join("; ", kB1));
+  }
+
   Console.WriteLine(fails == 0 ? "ALL PASSED" : fails + " FAILED");
   return fails;
 } }

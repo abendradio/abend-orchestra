@@ -20,10 +20,11 @@ The licence texts are in `licenses/`, and in the Windows download also next to F
 |---|---|---|---|
 | **GeneralUser GS** (the default sounds) | S. Christian Collins, https://www.schristiancollins.com | GeneralUser GS License v2.0: free to use for music, private or commercial, and to include in software (its licence file is included) | Included in the release download |
 | **Sonatina Symphonic Orchestra** (`--library sonatina`) | Mattias Westlund; SF2 conversion by "Symphony2" (musescore.org) | Creative Commons Sampling Plus 1.0 | **Not included.** The setup script downloads it from its original source, with its licence |
+| **VSCO 2 Community Edition** 1.1.0 (`--library vsco2`, Orchestra B) | Versilian Studios (Sam Gossner), https://github.com/sgossner/VSCO-2-CE | CC0 1.0 (public domain) | **Not included.** The setup script downloads it from Versilian's repository (`-OrchestraB` / `--orchestra-b`); `abendc build-orchestra-b` then builds `soundfonts/VSCO2/Orchestra-B.sf2` on your computer from it and Sonatina (which plays what VSCO lacks) |
 | **VCSL harpsichords** (English and Flemish), converted to SF2 with `src/tools/WavToSf2.cs` | Versilian Community Sample Library, Sam Gossner / Versilian Studios, https://github.com/sgossner/VCSL | CC0 1.0 (public domain) | Included in the release download |
 | **Abend-Extras-2.sf2**: pipe organ | VCSL "Pipe Organ" (sampled by Simon Dalzell, Ivy Audio) | CC0 1.0 | Included in the release download |
 | **Abend-Extras-2.sf2**: button accordion | FreePats project, "Button Accordion HN" (Hohner), https://freepats.zenvoid.org | CC0 1.0 | Included in the release download |
 
-Music you make with these sounds is yours. If you publish music rendered with the Sonatina Symphonic Orchestra, show its credit and licence link, as its licence asks.
+Music you make with these sounds is yours. If you publish music rendered with the Sonatina Symphonic Orchestra, show its credit and licence link, as its licence asks. This includes Orchestra B, which plays some parts and notes from Sonatina.
 
 GeneralUser GS's author notes that, as with most free soundfonts, he can't be 100% certain of every sample's origin, and that no complaint has ever been raised. See his licence file for details.

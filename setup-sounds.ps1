@@ -5,7 +5,9 @@
 #   powershell -ExecutionPolicy Bypass -File setup-sounds.ps1            (asks before downloading)
 #   powershell -ExecutionPolicy Bypass -File setup-sounds.ps1 -Yes       (no question)
 #   powershell -ExecutionPolicy Bypass -File setup-sounds.ps1 -InstallFfmpeg   (also installs ffmpeg with winget)
-param([switch]$Yes, [switch]$InstallFfmpeg)
+#   powershell -ExecutionPolicy Bypass -File setup-sounds.ps1 -OrchestraB      (also Orchestra B: downloads VSCO 2,
+#                                                                               2.3 GB, and builds soundfonts\VSCO2)
+param([switch]$Yes, [switch]$InstallFfmpeg, [switch]$OrchestraB)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
@@ -63,6 +65,57 @@ You may make new music with these samples, also commercially. When you publish m
 show this credit and the licence link. The samples may not be used to advertise anything other than the work.
 "@
             Say "Sonatina installed in $target."
+        } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
+    }
+}
+
+# ---------- Orchestra B (optional): VSCO 2 Community Edition, built together with Sonatina ----------
+$obDir = Join-Path $sounds "VSCO2"
+$obFile = Join-Path $obDir "Orchestra-B.sf2"
+$obUrl = "https://codeload.github.com/sgossner/VSCO-2-CE/zip/refs/tags/1.1.0"
+$obZipSha256 = "4a4446628df0e1a12aaee58e9f65f8fa7cde51971e961abb1b43083a6d3a8ab7"
+$obSha256 = "2810f5295e258bdacbad23d0f450bca46fea8c13cbc75340a33362c87ec1ad89"   # the tested build
+if (Test-Path $obFile) { Say "Orchestra B: already built ($obFile)." }
+elseif (-not $OrchestraB) { Say "Orchestra B (--library vsco2, optional): not set up. Run this script with -OrchestraB to download VSCO 2 (2.3 GB) and build it." }
+elseif (-not (Test-Path (Join-Path $target $sf2Name))) { Say "Orchestra B needs the Sonatina orchestra first (it fills in what VSCO lacks). Run this script again and download Sonatina." }
+else {
+    Say "Orchestra B (the smaller, closer orchestra for --library vsco2)"
+    Say "  file:    VSCO 2 Community Edition 1.1.0, about 2.3 GB (3.1 GB unpacked; about 7 GB of free disk space while it builds)"
+    Say "  from:    $obUrl (Versilian Studios' own repository on GitHub)"
+    Say "  by:      Versilian Studios (Sam Gossner)"
+    Say "  licence: CC0 1.0 (public domain)"
+    Say "  then:    abendc builds soundfonts\VSCO2\Orchestra-B.sf2 (1.2 GB) from it and Sonatina; the download is deleted afterwards"
+    $go = $true
+    if (-not $Yes) { $a = Read-Host "Download and build it now? (y/n)"; if ($a -notmatch '^[yY]') { Say "Skipped."; $go = $false } }
+    if ($go) {
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ("abend-vsco2-" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Force $tmp | Out-Null
+        try {
+            $zip = Join-Path $tmp "vsco2.zip"
+            Say "Downloading (this takes a while)..."
+            $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+            if ($curl) { & $curl.Source -fL --retry 3 -o $zip $obUrl; if ($LASTEXITCODE -ne 0) { throw "Download failed." } }
+            else { Invoke-WebRequest -Uri $obUrl -OutFile $zip -UseBasicParsing }
+            $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+            if ($hash -ne $obZipSha256) { throw "The download is not the tested VSCO 2 1.1.0 zip (SHA-256 $hash). Nothing was built." }
+            Say "Unpacking..."
+            $x = Join-Path $tmp "x"
+            $tar = Join-Path $env:WINDIR "System32\tar.exe"
+            if (Test-Path $tar) { New-Item -ItemType Directory -Force $x | Out-Null; & $tar -x -f $zip -C $x; if ($LASTEXITCODE -ne 0) { throw "Could not unpack the download." } }
+            else { Expand-Archive -Path $zip -DestinationPath $x -Force }
+            $abendc = Join-Path $root "abendc.exe"
+            if (-not (Test-Path $abendc)) { throw "abendc.exe not found next to this script." }
+            & $abendc build-orchestra-b $x --tools $root --out $obFile
+            if ($LASTEXITCODE -ne 0) { throw "Building Orchestra B failed." }
+            if ((Get-FileHash $obFile -Algorithm SHA256).Hash.ToLower() -eq $obSha256) { Say "Orchestra B built in $obDir (it matches the tested build)." }
+            else { Say "Orchestra B built in $obDir (it differs from the tested build; that can happen on another system and is fine)." }
+            Set-Content -Encoding UTF8 (Join-Path $obDir "LICENSE.txt") @"
+Orchestra B (abendc --library vsco2) was built on this computer from:
+  VSCO 2 Community Edition 1.1.0, Versilian Studios: CC0 1.0 (public domain). $obUrl
+  Sonatina Symphonic Orchestra (Mattias Westlund; SF2 conversion by "Symphony2"): Creative Commons Sampling Plus 1.0,
+  https://creativecommons.org/licenses/sampling+/1.0/ . Sonatina plays what VSCO lacks and the keys outside its ranges.
+When you publish music rendered with Orchestra B, show Sonatina's credit and licence link, as its licence asks.
+"@
         } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
     }
 }

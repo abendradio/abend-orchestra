@@ -109,6 +109,17 @@ namespace Abend
             return null;
         }
 
+        // what to do when the orchestra a run or a score asks for is not set up: the setup script gets both
+        static string LibraryMissing(string library)
+        {
+            bool win = OsName() == "windows";
+            if (library == OrchestraB.Name)
+                return "Could not find " + OrchestraB.PublicName + " (soundfonts/" + OrchestraB.Folder + "/" + OrchestraB.FileName + "). Set it up with the setup script: " +
+                    (win ? "powershell -ExecutionPolicy Bypass -File setup-sounds.ps1 -OrchestraB" : "sh setup-sounds.sh --orchestra-b") + " (it needs the Sonatina orchestra too)";
+            return "Could not find the " + library.Substring(0, 1).ToUpperInvariant() + library.Substring(1) + " orchestra (soundfonts/Sonatina). Get it with the setup script: " +
+                (win ? "powershell -ExecutionPolicy Bypass -File setup-sounds.ps1" : "sh setup-sounds.sh");
+        }
+
         // "windows", "mac" or "linux": picks the one install command that fits this computer
         public static string OsName()
         {
@@ -129,7 +140,6 @@ namespace Abend
             ffmpeg = FindTool(Exe("ffmpeg"), o.ToolsDir);
             sf2 = FindSoundFont(o.SoundFont, o.ToolsDir);
             string os = OsName();
-            string setupScript = os == "windows" ? "powershell -ExecutionPolicy Bypass -File setup-sounds.ps1" : "sh setup-sounds.sh";
             var missing = new List<string>();
             if (fluid == null) missing.Add("Could not find FluidSynth (" + Exe("fluidsynth") + "). " + (os == "windows" ? "It comes with the Windows download, in tools\\fluidsynth: keep that folder next to abendc.exe."
                 : "Install it: " + (os == "mac" ? "brew install fluid-synth" : "sudo apt install fluidsynth")));
@@ -140,7 +150,7 @@ namespace Abend
             if (o.Library != null && o.Harpsichord == null) o.HarpsichordFile = Library.FindHarpsichord(o.ToolsDir);
             if (o.Library != null && o.Harpsichord != null) { if ((o.HarpsichordFile = Library.FindHarpsichord(o.ToolsDir, o.Harpsichord)) == null) missing.Add("Could not find the harpsichord soundfont " + o.Harpsichord + "; check the file name."); }
             if (o.Library != null) o.ExtrasFile = Library.FindExtras(o.ToolsDir);
-            if (o.Library != null && (o.LibraryFile = Library.Find(o.Library, o.ToolsDir)) == null) missing.Add("Could not find the " + o.Library.Substring(0, 1).ToUpperInvariant() + o.Library.Substring(1) + " orchestra (soundfonts/Sonatina). Get it with the setup script: " + setupScript);
+            if (o.Library != null && (o.LibraryFile = Library.Find(o.Library, o.ToolsDir)) == null) missing.Add(LibraryMissing(o.Library));
             if (missing.Count == 0) return null;
             if (commandLine) missing.Add("If " + (missing.Count == 1 ? "it is" : "they are") + " in another folder, pass --tools <folder> (or set ABEND_TOOLS).");
             return string.Join(Environment.NewLine, missing);
@@ -586,7 +596,8 @@ namespace Abend
                 // library samples carry real recorded vibrato: FluidSynth's added vibrato (8 Hz) would beat against it and sound sour
                 foreach (var t in song.Tracks.Where(x => x.Bank >= Library.Bank)) t.Controls.RemoveAll(c => c.Cc == 1);
                 AddReleaseTails(song);
-                r.Notes.Add(o.Library + ": " + (used.Count == 0 ? "no parts" : string.Join("; ", used)));
+                if (o.Library == OrchestraB.Name) OrchestraB.LowerOtherParts(song);
+                r.Notes.Add((o.Library == OrchestraB.Name ? OrchestraB.PublicName + " (vsco2)" : o.Library) + ": " + (used.Count == 0 ? "no parts" : string.Join("; ", used)));
                 if (kept.Count > 0) r.Notes.Add("default sound kept: " + string.Join("; ", kept));
             }
             return song;
@@ -614,6 +625,15 @@ namespace Abend
             r.Album = res != null ? res.Album : null;
             // a score's percussion: header decides for that score
             if (res != null && res.Percussion != null && res.Percussion != o.Percussion) { o = o.Copy(); o.Percussion = res.Percussion; }
+            // ... and its library: header (library: vsco2 = Orchestra B) decides which orchestra plays it; the render key names
+            // the library, so only scores that ask for another one get another key
+            if (res != null && res.Library != null && res.Library != o.Library)
+            {
+                o = o.Copy(); o.Library = res.Library;
+                if ((o.LibraryFile = Library.Find(o.Library, o.ToolsDir)) == null) { r.Status = "SKIPPED"; r.Detail = LibraryMissing(o.Library); return r; }
+                if (o.HarpsichordFile == null) o.HarpsichordFile = o.Harpsichord == null ? Library.FindHarpsichord(o.ToolsDir) : Library.FindHarpsichord(o.ToolsDir, o.Harpsichord);
+                if (o.ExtrasFile == null) o.ExtrasFile = Library.FindExtras(o.ToolsDir);
+            }
             bool hpsiPart = false, percPart = false, extrasPart = false;
             if (o.Library != null && (o.HarpsichordFile != null || o.SonatinaPercussion || o.ExtrasFile != null))
             {
@@ -861,7 +881,7 @@ namespace Abend
             }
             string key = r.Key ?? RenderKey(o), keyTag = key.Length > 0 ? " -metadata " + RenderTag + "=" + key : "";
             var e = Run(ffmpeg, "-hide_banner -nostats -y -i " + Q(wav) + coverIn + " -af \"" + af + "\" -c:a libmp3lame -b:a " + o.Bitrate + "k" + coverOut + keyTag +
-                " -metadata title=" + Q(title) + " -metadata artist=" + Q(artist) + (string.IsNullOrEmpty(r.Album ?? o.Album) ? "" : " -metadata album=" + Q(r.Album ?? o.Album)) + " -metadata comment=" + Q(o.Library == "sonatina" ? "Made with Abend Orchestra. Orchestra samples: Sonatina Symphonic Orchestra by Mattias Westlund, CC Sampling Plus 1.0 (https://creativecommons.org/licenses/sampling+/1.0/)" : "Made with Abend Orchestra") + " " + Q(tmpMp3), 600);
+                " -metadata title=" + Q(title) + " -metadata artist=" + Q(artist) + (string.IsNullOrEmpty(r.Album ?? o.Album) ? "" : " -metadata album=" + Q(r.Album ?? o.Album)) + " -metadata comment=" + Q(o.Library == OrchestraB.Name ? "Made with Abend Orchestra. Orchestra samples: VSCO 2 Community Edition by Versilian Studios (CC0) and Sonatina Symphonic Orchestra by Mattias Westlund, CC Sampling Plus 1.0 (https://creativecommons.org/licenses/sampling+/1.0/)" : o.Library == "sonatina" ? "Made with Abend Orchestra. Orchestra samples: Sonatina Symphonic Orchestra by Mattias Westlund, CC Sampling Plus 1.0 (https://creativecommons.org/licenses/sampling+/1.0/)" : "Made with Abend Orchestra") + " " + Q(tmpMp3), 600);
             if (!File.Exists(tmpMp3) || new FileInfo(tmpMp3).Length < 1000) { r.Status = "FAILED"; r.Detail = "ffmpeg could not encode the MP3. " + Short(e); return r; }
             var j2 = LastJson(e);
             File.Copy(tmpMp3, r.Output, true);

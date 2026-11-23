@@ -27,7 +27,12 @@ namespace Abend
             Tp = new Pr(27, "solo trumpet", 52, 88, 0), Tps = new Pr(28, "trumpets", 52, 88, 0), Hn = new Pr(29, "solo horn", 40, 76, 0), Hns = new Pr(30, "horns", 40, 72, 0),
             Tb = new Pr(31, "solo trombone", 40, 71, 0), Tbs = new Pr(32, "trombones", 40, 76, 0), BTb = new Pr(33, "bass trombone", 28, 67, 0), Tu = new Pr(34, "tuba", 28, 62, 0),
             Choir = new Pr(35, "mixed choir", 43, 84, 0), Glock = new Pr(39, "glockenspiel", 48, 84, 0), Timp = new Pr(40, "timpani", 24, 108, 0),
-            Xyl = new Pr(42, "xylophone", 43, 82, 0), Chimes = new Pr(43, "chimes", 48, 84, 0);
+            Xyl = new Pr(42, "xylophone", 43, 82, 0), Chimes = new Pr(43, "chimes", 48, 84, 0),
+            // Orchestra B only (OrchestraB.cs): VSCO 2's tremolo strings; offered only when the soundfont being mapped to has them
+            TrVln = new Pr(OrchestraB.TremVln, "violins tremolo", 55, 86, 0), TrVla = new Pr(OrchestraB.TremVla, "violas tremolo", 48, 86, 0),
+            TrVc = new Pr(OrchestraB.TremVc, "cellos tremolo", 36, 77, 0), TrCb = new Pr(OrchestraB.TremCb, "double bass tremolo", 24, 60, 0);
+        static readonly Pr[] TremoloSections = { TrVln, TrVla, TrVc, TrCb };
+        static bool HasTremolo { get { return cover != null && cover.Has(0, OrchestraB.TremVln); } }
 
         // General MIDI program -> candidates for a solo part and for a section part (first that covers every note wins)
         static Pr[][] Candidates(int program)
@@ -90,8 +95,13 @@ namespace Abend
             return IsSection(t.Name) || (t.Instrument != null && IsSection(t.Instrument));
         }
 
+        // the libraries --library and a score's library: header can ask for; Orchestra B (vsco2) is described in OrchestraB.cs
+        public static readonly string[] Known = { "sonatina", OrchestraB.Name };
+        public static string DisplayName(string name) { return name == OrchestraB.Name ? OrchestraB.PublicName : name == null ? null : name.Substring(0, 1).ToUpperInvariant() + name.Substring(1); }
+
         public static string Find(string name, string toolsDir)
         {
+            if (string.Equals(name, OrchestraB.Name, StringComparison.OrdinalIgnoreCase)) return OrchestraB.Find(toolsDir);
             if (!string.Equals(name, "sonatina", StringComparison.OrdinalIgnoreCase)) return null;
             foreach (var r in AudioRender.SearchRoots(toolsDir))
             {
@@ -199,7 +209,8 @@ namespace Abend
         // start before the one two pieces back (same key, same channel) has ended, and that note-off would cut it
         const double EndMargin = 0.4, FadeSec = 0.6, Overlap = 1.2, MinOverlap = 0.6, MinCrossfade = EndMargin + 2 * MinOverlap + 0.1;
         public static bool IsHeldSound(int program) { return HeldSounds.Contains(program); }
-        static readonly HashSet<int> HeldSounds = new HashSet<int> { 2, 4, 6, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 };
+        static readonly HashSet<int> HeldSounds = new HashSet<int> { 2, 4, 6, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+            OrchestraB.TremVln, OrchestraB.TremVla, OrchestraB.TremVc, OrchestraB.TremCb };   // the last four: Orchestra B's tremolo (Sonatina has no presets there)
 
         // a "held notes" channel only plays continuations, so it can have a slow attack (NRPN on generator 34, attack time):
         // each new piece fades in by itself. (A CC11 ramp would act on the whole channel and dip the other notes of a chord.)
@@ -365,14 +376,17 @@ namespace Abend
                 // every note goes to the highest section that can play it (violins down to G3, then violas, cellos, basses),
                 // each section on its own channel, so a strings melody stays in the violins and only its low notes go lower.
                 // A part named after one section (violas, cellos, basses) keeps that section when it can play everything.
-                if (t.Program == 48 || t.Program == 49)
+                // Orchestra B also shares "tremolo strings" (General MIDI 45) between its tremolo sections the same way
+                bool trem = t.Program == 44 && HasTremolo;
+                if (t.Program == 48 || t.Program == 49 || trem)
                 {
+                    var sections = trem ? TremoloSections : StringSections;
                     string nm = (t.Name ?? "").ToLowerInvariant();
-                    Pr named = nm.Contains("viola") ? Vla : (nm.Contains("cello") || nm.Contains("celli")) ? Vc : nm.Contains("bass") ? Cb : null;
+                    Pr named = nm.Contains("viola") ? sections[1] : (nm.Contains("cello") || nm.Contains("celli")) ? sections[2] : nm.Contains("bass") ? sections[3] : null;
                     if (named != null && t.Notes.All(n => Fits(named, n))) pick = named;
                     else
                     {
-                        var groups = t.Notes.GroupBy(n => StringSections.FirstOrDefault(p => Fits(p, n))).OrderBy(g => Array.IndexOf(StringSections, g.Key)).ToList();
+                        var groups = t.Notes.GroupBy(n => sections.FirstOrDefault(p => Fits(p, n))).OrderBy(g => Array.IndexOf(sections, g.Key)).ToList();
                         if (groups.All(g => g.Key != null) && FreeChannels(s).Count() >= groups.Count - 1)
                         {
                             var parts = new List<string>();

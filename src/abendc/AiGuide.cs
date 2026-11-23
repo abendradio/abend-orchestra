@@ -329,7 +329,8 @@ octave lower. Write the pitch you want to hear.
 - Solo violin and solo cello were recorded with a wide vibrato, and every
   flute part is played by the flute section. For a calm, even line use the
   sections (Violins, Cellos) rather than solo instruments.
-- There is no tremolo sound: write tremolo as repeated notes, e.g.
+- Sonatina has no tremolo sound (Orchestra B has, see below): write
+  tremolo as repeated notes, e.g.
   [ c4/32 ]*8 is a quarter-note tremolo, [ c4/32 ]*16 a half note.
 - Fast runs and passagework sound best in section parts (Violins, Flutes,
   Clarinets); the solo recordings speak slowly.
@@ -342,6 +343,24 @@ octave lower. Write the pitch you want to hear.
   really swell or fade across the hairpin.
 - tuning: sets the concert pitch for the whole piece, e.g. tuning: 444
   (A4 = 444 Hz, so C5 = 528 Hz). Leave it out for standard 440.
+
+Orchestra B, a second orchestra (header line  library: vsco2 ): a smaller,
+closer orchestra recorded by Versilian Studios (VSCO 2 Community Edition),
+a chamber sound, more intimate than Sonatina's big hall. Choose it for
+serenades, small-ensemble pieces, intimate slow movements and lighter
+dances; Sonatina (the default) stays the orchestra for big symphonic
+tuttis. Write exactly as above: only the sound changes. Its own
+recordings (written pitch):
+  violins g3-d6   violas c3-d6   cellos c2-f5   solo violin g3-c7
+  flute c4-c7   piccolo g4-g6   oboe bes3-f6   clarinet d3-fis6
+  bassoon bes1-ees5   horn a1-f5   trumpet e3-c6   trombone bes1-f4
+  tuba f1-d4   harp e1-f7   pizzicato violins, violas and cellos
+  tremolo strings: violins g3-d6, violas c3-d6, cellos c2-f5, double
+  bass c1-c4 (instrument: tremolo strings is a real tremolo here)
+Notes beyond these ranges, and what Orchestra B lacks (the contrabass
+section, english horn, bass clarinet, contrabassoon, bass trombone, choir,
+solo cello, timpani and percussion, glockenspiel, xylophone, chimes),
+play from Sonatina, so every part still sounds.
 
 ## 7. Checklist before you answer
 

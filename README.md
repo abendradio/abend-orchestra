@@ -46,7 +46,8 @@ abendc song.abscore --check         only check
 abendc song.abscore --lint          also give style hints
 abendc --guide                      print the AI guide
 abendc --version                    print the version
-abendc render <folder or file> --out out [--library sonatina] [--expression] [--lufs -14] [--bass 5] ...
+abendc render <folder or file> --out out [--library sonatina|vsco2] [--expression] [--lufs -14] [--bass 5] ...
+abendc build-orchestra-b <VSCO 2 folder>   build Orchestra B (the setup script does this for you)
 ```
 
 Abend Radio renders with `--lufs -14 --bass 5 --library sonatina --expression`.
@@ -106,6 +107,13 @@ The orchestra itself (the Sonatina Symphonic Orchestra, 418 MB) comes from its o
 - tells you whether FluidSynth and ffmpeg are found.
 
 On Windows, `setup-sounds.ps1 -InstallFfmpeg` also installs ffmpeg with winget; this accepts winget's package agreements for you.
+
+### Orchestra B (optional)
+
+A second orchestra with a smaller, closer, chamber sound, from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios (CC0). It has string sections with pizzicato and real tremolo, solo violin, woodwinds, brass and harp; Sonatina plays what it lacks (contrabass section, english horn, bass clarinet, contrabassoon, choir, solo cello, percussion) and the notes beyond its ranges.
+
+- Set it up after Sonatina: `powershell -ExecutionPolicy Bypass -File setup-sounds.ps1 -OrchestraB` (Windows) or `sh setup-sounds.sh --orchestra-b` (Mac/Linux). The script downloads VSCO 2 1.1.0 (2.3 GB) from Versilian's own repository, checks its SHA-256, and runs `abendc build-orchestra-b`, which builds `soundfonts/VSCO2/Orchestra-B.sf2` (1.2 GB) on your computer from VSCO 2 and Sonatina. Building needs about 7 GB of free disk space for a while; the download is deleted afterwards.
+- Use it with `--library vsco2`, or per score with the header line `library: vsco2`.
 
 abendc looks for FluidSynth, ffmpeg and the sounds in this order: `--tools`, the `ABEND_TOOLS` environment variable, the program's own folder (its `tools` and `soundfonts` folders), the folder you chose in the editor window, and, for the tools, your `PATH`.
 

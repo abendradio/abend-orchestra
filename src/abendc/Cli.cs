@@ -7,6 +7,36 @@ namespace Abend
 {
     public static class Cli
     {
+        // abendc build-orchestra-b <VSCO 2 folder> [--out file.sf2] [--tools dir]: Orchestra B from VSCO 2 and the Sonatina SF2
+        static int BuildOrchestraBCmd(string[] a)
+        {
+            string vsco = null, outPath = null, tools = null;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] == "--out" && i + 1 < a.Length) outPath = a[++i];
+                else if (a[i] == "--tools" && i + 1 < a.Length) tools = a[++i];
+                else if (vsco == null && !a[i].StartsWith("-")) vsco = a[i];
+                else { Console.Error.WriteLine("Unknown option: " + a[i]); return 2; }
+            }
+            if (vsco == null) { Console.Error.WriteLine("Usage: abendc build-orchestra-b <VSCO 2 folder (the one with the .sfz files)> [--out file.sf2]"); return 2; }
+            // the folder may be the download's top folder: use the first folder under it that holds VSCO's .sfz files
+            if (!File.Exists(Path.Combine(vsco, "ViolinEnsSusVib.sfz")) && Directory.Exists(vsco))
+            {
+                var hit = Directory.GetFiles(vsco, "ViolinEnsSusVib.sfz", SearchOption.AllDirectories).FirstOrDefault();
+                if (hit != null) vsco = Path.GetDirectoryName(hit);
+            }
+            string son = Library.Find("sonatina", tools);
+            if (son == null) { Console.Error.WriteLine("Could not find the Sonatina orchestra (soundfonts/Sonatina/*.sf2): Orchestra B uses it for what VSCO lacks. Run the setup script first."); return 2; }
+            if (outPath == null) outPath = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(son)), OrchestraB.Folder, OrchestraB.FileName);
+            try
+            {
+                int n = OrchestraB.Build(vsco, son, outPath, Console.WriteLine);
+                Console.WriteLine("wrote " + outPath + " (" + n + " presets, " + (new FileInfo(outPath).Length / 1048576) + " MB)");
+                return 0;
+            }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+        }
+
         static int RenderCmd(string[] a)
         {
             if (a.Length == 0) { Console.Error.WriteLine("Usage: abendc render <folder or file> [--out dir] [--soundfont f.sf2] [--lufs -14] [--lra 15] [--bass 0] [--bitrate 192] [--cover image] [--library sonatina] [--expression] [--harpsichord f.sf2] [--percussion generaluser] [--lint] [--force] [--dry-run]"); return 2; }
@@ -35,7 +65,7 @@ namespace Abend
                         case "--force": o.Force = true; break;
                         case "--dry-run": o.DryRun = true; break;
                         case "--tuning": o.Tuning = double.Parse(a[++i], ci); if (o.Tuning < 415 || o.Tuning > 466) { Console.Error.WriteLine("--tuning is the frequency of A4 in Hz, 415 to 466"); return 2; } break;
-                        case "--library": o.Library = a[++i].ToLowerInvariant(); if (o.Library != "sonatina") { Console.Error.WriteLine("Known libraries: sonatina"); return 2; } break;
+                        case "--library": o.Library = a[++i].ToLowerInvariant(); if (!Library.Known.Contains(o.Library)) { Console.Error.WriteLine("Known libraries: sonatina, vsco2 (Orchestra B)"); return 2; } break;
                         case "--expression": o.Expression = true; break;
                         case "--lint": ScoreScript.Lint = true; break;
                         case "--harpsichord": o.Harpsichord = a[++i]; break;
@@ -128,7 +158,17 @@ namespace Abend
       for the whole run; a score's header line  percussion: generaluser  does the
       same for that score (and  percussion: sonatina  asks for the orchestral set).
       --lint adds style hints to each score's warnings (off by default).
+      --library vsco2 plays with Orchestra B instead: a smaller, closer orchestra
+      from the VSCO 2 Community Edition (CC0), with Sonatina filling in what it
+      lacks (soundfonts/VSCO2/Orchestra-B.sf2; the setup script builds it). A
+      score's header line  library: vsco2  (or  library: sonatina) chooses the
+      orchestra for that score.
       Abend Radio renders with: --lufs -14 --bass 5 --library sonatina --expression
+
+  abendc build-orchestra-b <VSCO 2 folder> [--out file.sf2]
+      Builds Orchestra B (soundfonts/VSCO2/Orchestra-B.sf2, next to the Sonatina
+      folder) from the VSCO 2 Community Edition's .sfz files and the Sonatina SF2.
+      The setup script runs this for you.
 
   abendc --example                    print an example score script
 
@@ -136,6 +176,7 @@ Exit code 0 = built without errors, 1 = errors (listed with line numbers), 2 = b
                 return args.Length == 0 ? 2 : 0;
             }
             if (args[0] == "render") return RenderCmd(args.Skip(1).ToArray());
+            if (args[0] == "build-orchestra-b") return BuildOrchestraBCmd(args.Skip(1).ToArray());
             if (args[0] == "--guide") { Console.WriteLine(AiGuide.Text); return 0; }
             if (args[0] == "--example") { Console.Write(AiGuide.Example); return 0; }
 
