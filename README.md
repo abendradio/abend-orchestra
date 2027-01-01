@@ -144,6 +144,8 @@ The first version was written by the Claude session that became Anselm Abend, th
 
 ## Licences
 
-- **Code, documentation (including the AI guide) and Evening Waltz:** MIT, see [LICENSE](LICENSE).
-- **Station example scores** (`examples/station/`): CC BY-NC-ND 4.0, © 2026 Abend Radio (abendradio.com), see [examples/station/LICENSE](examples/station/LICENSE).
-- **Sounds and tools** (FluidSynth, ffmpeg, GeneralUser GS, Sonatina Symphonic Orchestra, VCSL, FreePats): their own licences, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The MIT licence does not cover everything in this repository and the downloads:
+
+- **Source code, documentation (including [docs/AI-GUIDE.md](docs/AI-GUIDE.md)) and `examples/Evening Waltz.abscore`:** MIT, see [LICENSE](LICENSE).
+- **Station example scores** (`examples/station/`): **not MIT.** They are CC BY-NC-ND 4.0, © 2026 Abend Radio (abendradio.com), see [examples/station/LICENSE](examples/station/LICENSE).
+- **Bundled and downloaded sounds and tools** (FluidSynth and its libraries, ffmpeg, GeneralUser GS, Sonatina Symphonic Orchestra, VSCO 2, VCSL, FreePats): **not MIT.** They keep their own licences, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

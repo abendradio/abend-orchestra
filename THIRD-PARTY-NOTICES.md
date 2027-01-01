@@ -1,6 +1,12 @@
 # Third-party notices
 
-Abend Orchestra runs FluidSynth and ffmpeg as separate programs, and reads soundfont (SF2) files. None of them is compiled into Abend Orchestra's code, which is MIT-licensed (see LICENSE).
+Abend Orchestra runs FluidSynth and ffmpeg as separate programs, and reads soundfont (SF2) files. None of them is compiled into Abend Orchestra's code.
+
+## What the MIT licence covers
+
+- **MIT (see LICENSE):** the source code, the documentation (including docs/AI-GUIDE.md) and examples/Evening Waltz.abscore.
+- **Not MIT:** the scores in examples/station/. They are CC BY-NC-ND 4.0, © 2026 Abend Radio (abendradio.com); see examples/station/LICENSE.
+- **Not MIT:** the bundled and downloaded sounds and tools listed below. They keep their own licences.
 
 ## Tools
 
