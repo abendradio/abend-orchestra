@@ -7,8 +7,8 @@
 #   soundfonts\GeneralUser-GS.sf2, soundfonts\GeneralUser-GS-LICENSE.txt, soundfonts\VCSL-Flemish-Harpsichord\,
 #   soundfonts\VCSL-Harpsichord\, soundfonts\Abend-Extras\, and tools\fluidsynth\<build>\bin\ (Windows FluidSynth).
 #
-#   powershell -ExecutionPolicy Bypass -File make-release.ps1 -Assets "D:\abend-assets" [-Version 1.0.0]
-param([Parameter(Mandatory = $true)][string]$Assets, [string]$Version = "1.0.0")
+#   powershell -ExecutionPolicy Bypass -File make-release.ps1 -Assets "D:\abend-assets" [-Version 1.1.0]
+param([Parameter(Mandatory = $true)][string]$Assets, [string]$Version = "1.1.0")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $dist = Join-Path $root "dist"
